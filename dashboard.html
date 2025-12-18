@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitTrack - Rutinas</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Poppins', sans-serif; background-color: #121212; color: #e0e0e0; margin: 0; padding: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid #333; padding-bottom: 20px; }
+        h1 { margin: 0; color: #03dac6; }
+        .user-info { color: #bb86fc; font-weight: bold; }
+        
+        /* Grid de Rutinas */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        
+        .card { 
+            background: #1e1e2e; 
+            padding: 20px; 
+            border-radius: 12px; 
+            border: 1px solid #333; 
+            transition: 0.3s; 
+            position: relative; /* Para posicionar la X */
+        }
+        .card:hover { transform: translateY(-5px); border-color: #bb86fc; }
+        .card h3 { margin-top: 0; color: #fff; padding-right: 30px; }
+        .card p { font-size: 0.9em; color: #aaa; }
+        
+        /* Botones Principales */
+        .btn-select { width: 100%; padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; margin-top: 10px; background: #bb86fc; color: #000; }
+        .btn-select:hover { background: #9965f4; }
+
+        .controls { text-align: center; margin-bottom: 30px; display: flex; gap: 10px; justify-content: center; }
+        
+        .btn-magic { background: #03dac6; color: #000; border: none; padding: 15px 30px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .btn-danger { background: #cf6679; color: white; border: none; padding: 15px 30px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+        /* Botón de Eliminar Individual (La X roja) */
+        .btn-delete-one {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: transparent;
+            color: #cf6679;
+            border: 1px solid #cf6679;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-delete-one:hover { background: #cf6679; color: white; }
+
+        /* Consola */
+        #console { background: black; color: lime; padding: 15px; border-radius: 8px; font-family: monospace; margin-top: 30px; min-height: 100px; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🔥 Catálogo de Rutinas</h1>
+    <span class="user-info" id="userDisplay">Cargando...</span>
+</header>
+
+<div class="controls">
+    <button class="btn-magic" onclick="crear10Rutinas()">🪄 GENERAR 10 RUTINAS</button>
+    <button class="btn-danger" onclick="borrarTodas()">🗑️ BORRAR TODO</button>
+</div>
+
+<div class="grid" id="rutinasContainer">
+    </div>
+
+<h3>Respuesta del Servidor:</h3>
+<div id="console">Esperando acción...</div>
+
+<script>
+    const API_URL = 'http://localhost:3000/api';
+    const userId = localStorage.getItem('userId');
+    const userName = localStorage.getItem('userName');
+
+    if (!userId) window.location.href = 'index.html';
+    else {
+        document.getElementById('userDisplay').innerText = `Hola, ${userName}`;
+        cargarRutinas();
+    }
+
+    // --- 1. CARGAR RUTINAS ---
+    async function cargarRutinas() {
+        try {
+            const res = await fetch(`${API_URL}/routines/all`);
+            const rutinas = await res.json();
+            
+            const container = document.getElementById('rutinasContainer');
+            container.innerHTML = ''; 
+
+            if(rutinas.length === 0) {
+                container.innerHTML = '<p style="text-align:center; width:100%;">No hay rutinas. ¡Genera unas nuevas!</p>';
+                return;
+            }
+
+            rutinas.forEach(rutina => {
+                const totalEjercicios = rutina.ejercicios.length;
+                
+                const card = `
+                    <div class="card">
+                        <button class="btn-delete-one" onclick="eliminarUna('${rutina._id}')" title="Eliminar esta rutina">X</button>
+                        <h3>${rutina.nombre}</h3>
+                        <p>ID: ${rutina._id}</p>
+                        <p>💪 ${totalEjercicios} Ejercicios</p>
+                        <button class="btn-select" onclick="seleccionarRutina('${rutina.nombre}')">
+                            SELECCIONAR
+                        </button>
+                    </div>
+                `;
+                container.innerHTML += card;
+            });
+        } catch (e) { console.error(e); }
+    }
+
+    // --- 2. GENERAR 10 RUTINAS ---
+    async function crear10Rutinas() {
+        const res = await fetch(`${API_URL}/seed-data`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId })
+        });
+        const data = await res.json();
+        mensajeConsola(data);
+        cargarRutinas();
+    }
+
+    // --- 3. BORRAR TODO (NUEVO) ---
+    async function borrarTodas() {
+        if(!confirm("¿Estás seguro de que quieres borrar TODAS las rutinas?")) return;
+
+        try {
+            const res = await fetch(`${API_URL}/routines/clean`, { method: 'DELETE' });
+            const data = await res.json();
+            mensajeConsola(data);
+            cargarRutinas(); // Refrescamos para ver que ya no hay nada
+        } catch (e) { alert("Error al borrar"); }
+    }
+
+    // --- 4. ELIMINAR UNA SOLA (NUEVO) ---
+    async function eliminarUna(id) {
+        if(!confirm("¿Borrar esta rutina?")) return;
+
+        try {
+            const res = await fetch(`${API_URL}/routine/${id}`, { method: 'DELETE' });
+            const data = await res.json();
+            mensajeConsola(data);
+            cargarRutinas(); // Refrescamos para que desaparezca la tarjeta
+        } catch (e) { alert("Error al eliminar"); }
+    }
+
+    function seleccionarRutina(nombre) {
+        mensajeConsola({ accion: "Seleccionada", rutina: nombre });
+    }
+
+    function mensajeConsola(data) {
+        document.getElementById('console').innerText = JSON.stringify(data, null, 2);
+    }
+</script>
+
+</body>
+</html>

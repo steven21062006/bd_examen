@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitTrack - Acceso</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos Oscuros Idénticos */
+        body { font-family: 'Poppins', sans-serif; background-color: #121212; color: #e0e0e0; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .card { background-color: #1e1e2e; padding: 40px; border-radius: 16px; width: 100%; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); text-align: center; }
+        h1 { color: #bb86fc; margin-bottom: 20px; }
+        input { width: 100%; padding: 12px; margin: 10px 0; background: #2c2c3a; border: none; color: white; border-radius: 8px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; margin-top: 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-primary { background: #bb86fc; color: #000; }
+        .btn-secondary { background: #03dac6; color: #000; }
+        .toggle-text { margin-top: 15px; font-size: 0.9em; cursor: pointer; color: #aaa; text-decoration: underline; }
+        .hidden { display: none; }
+        .error { color: #cf6679; margin-top: 10px; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>🏋️ FitTrack</h1>
+
+    <div id="loginForm">
+        <h2>Iniciar Sesión</h2>
+        <input type="email" id="loginEmail" placeholder="Correo electrónico">
+        <input type="password" id="loginPass" placeholder="Contraseña">
+        <button class="btn-primary" onclick="login()">ENTRAR</button>
+        <p class="toggle-text" onclick="toggleForms()">¿No tienes cuenta? Regístrate aquí</p>
+    </div>
+
+    <div id="registerForm" class="hidden">
+        <h2>Crear Cuenta</h2>
+        <input type="text" id="regUser" placeholder="Nombre de Usuario">
+        <input type="email" id="regEmail" placeholder="Correo electrónico">
+        <input type="password" id="regPass" placeholder="Contraseña">
+        <button class="btn-secondary" onclick="register()">REGISTRARSE</button>
+        <p class="toggle-text" onclick="toggleForms()">¿Ya tienes cuenta? Inicia Sesión</p>
+    </div>
+    
+    <p id="mensaje" class="error"></p>
+</div>
+
+<script>
+    const API_URL = 'http://localhost:3000/api';
+
+    function toggleForms() {
+        document.getElementById('loginForm').classList.toggle('hidden');
+        document.getElementById('registerForm').classList.toggle('hidden');
+        document.getElementById('mensaje').innerText = "";
+    }
+
+    async function login() {
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPass').value;
+
+        try {
+            const res = await fetch(`${API_URL}/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                // GUARDAMOS EL ID DEL USUARIO EN EL NAVEGADOR
+                localStorage.setItem('userId', data.user._id);
+                localStorage.setItem('userName', data.user.username);
+                // REDIRECCIÓN A LA PÁGINA 2
+                window.location.href = 'dashboard.html';
+            } else {
+                document.getElementById('mensaje').innerText = "Error: " + data.error;
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    async function register() {
+        const username = document.getElementById('regUser').value;
+        const email = document.getElementById('regEmail').value;
+        const password = document.getElementById('regPass').value;
+
+        try {
+            const res = await fetch(`${API_URL}/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, email, password })
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                alert("¡Registro exitoso! Ahora inicia sesión.");
+                toggleForms();
+            } else {
+                // Aquí capturamos el error de duplicado
+                if(data.code === 11000) {
+                    document.getElementById('mensaje').innerText = "Ese correo ya está registrado.";
+                } else {
+                    document.getElementById('mensaje').innerText = "Error al registrar.";
+                }
+            }
+        } catch (e) { console.error(e); }
+    }
+</script>
+
+</body>
+</html>
